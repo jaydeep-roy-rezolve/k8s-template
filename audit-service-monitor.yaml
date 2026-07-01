@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: audit-service-monitor
+  namespace: security
+  labels:
+    release: prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: audit-service
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

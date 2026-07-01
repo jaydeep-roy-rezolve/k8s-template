@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-service
+  namespace: security
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-service
+  template:
+    metadata:
+      labels:
+        app: audit-service
+    spec:
+      containers:
+        - name: audit-service
+          image: smarthire-audit:local
+          imagePullPolicy: Never
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "audit-kafka-kafka-bootstrap.security.svc.cluster.local:9092"
+            - name: KAFKA_SECURITY_PROTOCOL
+              value: "PLAINTEXT"
+            - name: APICURIO_REGISTRY_URL
+              value: "http://apicurio-registry.security.svc.cluster.local:8080/apis/ccompat/v6"
+            - name: OPENSEARCH_URL
+              value: "http://audit-opensearch.security.svc.cluster.local:9200"
+            - name: OPENSEARCH_USE_SSL
+              value: "false"
+            - name: OPENSEARCH_VERIFY_CERTS
+              value: "false"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://tempo.monitoring.svc.cluster.local:4317"
+            - name: METRICS_PORT
+              value: "8080"
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-service
+  namespace: security
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  selector:
+    app: audit-service

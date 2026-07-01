@@ -1,0 +1,110 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: audit-alerts
+  namespace: security
+  labels:
+    release: prometheus-stack
+spec:
+  groups:
+    - name: audit-service-alerts
+      rules:
+        - alert: AuditServiceDown
+          expr: up{job=~".*audit-service-monitor.*"} == 0 or absent(up{job=~".*audit-service-monitor.*"}) == 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Audit Service consumer is down"
+            description: "The audit consumer service pod is down or failing scrapes for more than 1 minute."
+
+        - alert: SmartHireAuditChainGapDetected
+          expr: sum(increase(smarthire_audit_chain_gap_total[1m])) > 0
+          for: 0s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Audit chain gap detected"
+            description: "A sequence index gap was detected in the audit log chain for tenant {{ $labels.tenant_id }}."
+
+        - alert: SmartHireAuditTamperDetected
+          expr: sum(increase(smarthire_audit_tamper_detected_total[1m])) > 0
+          for: 0s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Audit log tampering detected"
+            description: "Cryptographic hash chain signature validation mismatch detected for tenant {{ $labels.tenant_id }}."
+
+        - alert: SmartHireAuditConsumerLagCritical
+          expr: sum(smarthire_audit_consumer_lag) > 1000
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Audit consumer lag critical"
+            description: "The consumer lag for audit events has exceeded 1000 messages."
+
+        - alert: SmartHireAuditOpenSearchWriteErrors
+          expr: sum(rate(smarthire_audit_opensearch_write_total{status="failed"}[10m])) / sum(rate(smarthire_audit_opensearch_write_total[10m])) > 0.01
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "OpenSearch write errors high"
+            description: "More than 1% of OpenSearch audit writes are failing."
+
+        - alert: SmartHireAuditOCCRetryRateHigh
+          expr: sum(rate(smarthire_audit_occ_retry_total{result="failed"}[10m])) / sum(rate(smarthire_audit_occ_retry_total[10m])) > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "OCC retry failure rate high"
+            description: "Optimistic Concurrency Control (OCC) retry failure rate is above 5%."
+
+        - alert: SmartHireAuditSchemaRejectionsHigh
+          expr: sum(rate(smarthire_audit_schema_validation_total{status="rejected"}[10m])) / sum(rate(smarthire_audit_schema_validation_total[10m])) > 0.01
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Schema rejections high"
+            description: "Audit schema rejection rate is above 1%."
+
+        - alert: SmartHireAuditProducerFailures
+          expr: sum(rate(smarthire_audit_events_produced_total{status="failed"}[10m])) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Audit producer failures detected"
+            description: "One or more SmartHire services are failing to produce or emit raw audit events."
+
+        - alert: SmartHireAuditArchiveExportFailures
+          expr: sum(rate(smarthire_audit_archive_export_total{status="failed"}[15m])) > 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Archive export pipeline failing"
+            description: "WORM compliance archive export has failed persistently for more than 15 minutes."
+
+        - alert: SmartHireAuditReconciliationMismatch
+          expr: sum(increase(smarthire_audit_reconciliation_total{status="mismatch"}[1m])) > 0
+          for: 0s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Audit reconciliation mismatch"
+            description: "Reconciliation mismatch detected between OpenSearch indexes and cold WORM archive."
+
+        - alert: SmartHireAuditNoEventsProduced
+          expr: sum(rate(smarthire_audit_events_produced_total[30m])) == 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No audit events produced"
+            description: "No audit events were emitted across any active service for the last 30 minutes."
+
